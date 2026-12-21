@@ -1,0 +1,59 @@
+# Projektleitplanken: HS Bochum Isochronen-WebApp (Didaktische Mustervorlage)
+
+## 1. Projektziel & Architektur (Separation of Concerns)
+Diese Web-App ist eine bewusst einfach gehaltene Mustervorlage für Studierende, die den Ablauf der Client-Server-Kommunikation mit einer GIS-API veranschaulicht.
+- **Tech-Stack:** Ausschließlich reines HTML5, CSS3 und Vanilla JavaScript. **Keine** Frameworks, keine Build-Tools, kein npm/Node-Bundling.
+- **Dateistruktur:** Strikte Trennung in drei Dateien:
+  - `index.html` (Struktur & Semantik)
+  - `app.css` (Darstellung & Layout)
+  - `app.js` (Logik, DOM-Manipulation & API-Kommunikation)
+- **Externe Bibliotheken (strikte Versionsvorgaben):**
+  - **Leaflet:** strikt Version `1.9.4` (per CDN inkl. `integrity`-Attribut) für die interaktive Webkarte.
+  - **Bootstrap:** strikt Version `5.3.9` (per CDN inkl. `integrity`-Attribut) für Layout und Bedienpanels mit Formularelementen.
+  - **Icons (falls verwendet):** Font Awesome strikt Version `7.3.1` (per CDN).
+- **GIS-Endpunkt:**
+  - Nutze ausschließlich den selbst gehosteten OpenRouteService der Hochschule Bochum: `https://ors.fbg-hsbo.de/v2`
+  - Standardkoordinate Hochschule Bochum: `[51.4477, 7.2708]` (Leaflet: `[Lat, Lng]`) bzw. `[7.2708, 51.4477]` (ORS: `[Lng, Lat]`).
+
+## 2. Clean Coding Rules
+- **Sprache & Dokumentation:**
+  - Alle Code-Kommentare, Konsolenausgaben (`console.log`) und UI-Texte müssen **detailliert und verständlich in deutscher Sprache** verfasst sein.
+  - Erkläre im Code nicht nur *was* passiert, sondern didaktisch sinnvoll auch *warum* (z. B. Koordinatentausch `[Lat, Lng]` vs. `[Lng, Lat]`, Layer-Sortierung, `async/await`).
+- **Namenskonventionen in JavaScript:**
+  - Alle Funktionen/Methoden müssen **camelCase** sein und mit einem **passenden englischen Verb** beginnen, das die Funktion exakt beschreibt.
+- **Modularität & Struktur:**
+  - Neuer Code muss logisch strukturiert und in kleine, klar abgegrenzte Methoden mit jeweils einer einzigen Verantwortung (Single Responsibility) aufgeteilt werden.
+  - Die 4-stufige Client-Server-Logik in `app.js` (1. UI-Aktion → 2. Request bauen & senden → 3. Response empfangen → 4. Verarbeiten & in Leaflet zeichnen) muss jederzeit klar erkennbar und durch nummerierte `console.log()`-Ausgaben nachvollziehbar bleiben.
+- **HTML & CSS:**
+  - Alle relevanten HTML-Elemente müssen semantisch und eindeutig über passende **`id`**- (für JS-Zugriff/Unikate) und **`class`**-Attribute (für CSS-Styling) gekennzeichnet werden.
+  - Keine Inline-Styles (`style="..."`) in `index.html` und keine Inline-Event-Handler (`onclick="..."`).
+  - Verwende Bootstrap HTML und CSS Bausteine soweit möglich, und begrenze Eigenentwicklungen auf das Notwendige
+
+## 3. Funktionale Konsistenz & Fehlerbehandlung
+- Bei Änderungen an HTML-Strukturen müssen alle zugehörigen Referenzen in `app.css` und `app.js` vollständig abgeglichen und ungenutzter Code entfernt werden.
+- Alle `fetch()`-Aufrufe müssen in `try/catch`-Blöcken gekapselt sein und `response.ok` prüfen.
+- Vor dem Zeichnen neuer Isochronen müssen alte Layer über `isochroneLayerGroup.clearLayers()` vollständig entfernt werden.
+- Alle verwendeten Hilfsfunktionen müssen vollständig implementiert sein (keine offenen `ReferenceError`).
+
+## 4. Verpflichtender Test-Workflow nach jedem Prompt
+Nach **jeder** Code-Änderung musst du die Anwendung funktional prüfen:
+1. **Statischer Check:** Prüfe HTML-IDs/Klassen gegen JS-Selektoren (`getElementById`, `querySelector`) und CSS-Regeln.
+2. **Funktionaler Test:** Teste die Seite (z. B. über lokalen Webserver / Browser-Check / DevTools-Prüfung):
+   - Gibt es Konsolenfehler (`ReferenceError`, `TypeError`, 404 beim Laden von `app.css`/`app.js`)?
+   - Löst die UI-Interaktion den POST-Request an `https://ors.fbg-hsbo.de/v2/isochrones/{profile}` korrekt aus?
+   - Werden die GeoJSON-Isochronen (5/10/15 Min) korrekt gezeichnet und beim nächsten Aufruf ersetzt?
+3. **Nachbesserung:** Falls Fehler auftreten, behebe diese sofort und führe den Test erneut aus, bis die Anwendung fehlerfrei läuft.
+
+## 5. Pflicht-Dokumentation in `Agent_Dev_Doc.md`
+Pflege parallel zur Entwicklung die Datei `Agent_Dev_Doc.md` im Projektverzeichnis. **Ergänze am Ende jedes Prompts einen neuen Eintrag** (bestehende Einträge nicht löschen!) nach folgendem Muster:
+
+### [Nummer / Kurztitel der Änderung]
+- **Art der Erweiterung:** (Neue Funktion | Bugfix | Refaktorisierung | Styling)
+- **Inhaltlicher Umfang:** Stichpunkte zu den geänderten Dateien (`index.html`, `app.css`, `app.js`) und Kernänderungen
+- **Herangehensweise:** Kurze Begründung der technischen Umsetzung (z. B. neue Methoden, DOM-Struktur, API-Anpassung)
+- **Ergebnis des funktionalen Tests:** Status (Erfolgreich / Nachgebessert), geprüfte Szenarien und ggf. behobene Fehler
+
+## 6. Versionskontrolle (Git)
+- **Keine automatischen Commits:** Führe als Coding Agent **niemals** selbstständig `git commit`, `git push` oder andere zustandsverändernde Git-Befehle aus.
+- Alle Git-Commits erfolgen ausschließlich manuell durch den Benutzer.
+- Du darfst nach Abschluss der Änderungen optional kurz vorschlagen, welche Dateien geändert wurden, überlässt das Staging und Committen aber vollständig dem Benutzer.

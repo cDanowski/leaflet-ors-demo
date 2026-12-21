@@ -6,7 +6,8 @@
  * Dieses Skript macht die vier Schritte der Client-Server-Kommunikation sichtbar.
  * Jeder Schritt wird mit einer nummerierten console.log()-Ausgabe protokolliert:
  *
- *   1) UI-Aktion             -> Formular wird abgeschickt, Profil wird gelesen
+ *   1) UI-Aktion             -> Profil-Button klicken (setzt nur den Zustand) bzw.
+ *                               Formular abschicken (Profil aus dem Zustand lesen)
  *   2) Request bauen/senden  -> POST an https://ors.fbg-hsbo.de/v2/isochrones/{profil}
  *   3) Response empfangen    -> HTTP-Status prüfen und GeoJSON einlesen
  *   4) Verarbeiten/zeichnen  -> sortieren, alte Layer löschen, Polygone zeichnen
@@ -78,6 +79,13 @@ const PROFILE_LABELS_BY_VALUE = {
   'driving-car': 'Auto'
 };
 
+/**
+ * Profil, das beim Laden der Seite aktiv ist (Fußgänger).
+ * Der Wert entspricht dem in index.html initial markierten Button; so gibt es für
+ * den Startzustand genau eine benannte Quelle statt eines "magic string" im Code.
+ */
+const DEFAULT_PROFILE = 'foot-walking';
+
 /** Bootstrap-Alert-Klassen je Statusart (info = neutral, success/error farbig). */
 const STATUS_ALERT_CLASSES_BY_TYPE = {
   info: 'alert-info',
@@ -91,6 +99,16 @@ const STATUS_ALERT_CLASSES_BY_TYPE = {
 
 /** Objekt mit allen HTML-Elementen, die dieses Skript benötigt. */
 let domReferences = null;
+
+/**
+ * Aktuell gewähltes ORS-Profil: 'foot-walking', 'cycling-regular' oder 'driving-car'.
+ *
+ * Diese Zustandsvariable ersetzt das frühere <select>-Dropdown. Der Klick auf einen
+ * Profil-Button schreibt den Profilnamen hier hinein; die Berechnung liest ihn
+ * später über readSelectedProfile() wieder aus. Vorteil: Die Oberfläche ist nur
+ * noch eine Darstellung des Zustands, die Logik hängt nicht am DOM-Element.
+ */
+let selectedProfile = DEFAULT_PROFILE;
 
 /** Die Leaflet-Karte (Instanz von L.Map). */
 let mapInstance = null;
@@ -119,6 +137,11 @@ function initializeApplication() {
   isochroneLayerGroup = createIsochroneLayerGroup(mapInstance);
   registerEventListeners();
 
+  // Startauswahl mit dem Markup synchronisieren: index.html markiert bereits
+  // foot-walking als aktiv. Der Aufruf sorgt dafür, dass Zustandsvariable und
+  // Button-Markierung auch dann zusammenpassen, wenn das Markup einmal geändert wird.
+  selectProfile(DEFAULT_PROFILE);
+
   console.log('Isochronen-Demo gestartet. Der Ablauf 1) bis 4) wird bei jeder Berechnung protokolliert.');
 }
 
@@ -130,7 +153,9 @@ function readDomReferences() {
   return {
     mapContainer: document.getElementById('map'),
     isochroneForm: document.getElementById('isochrone-form'),
-    profileSelect: document.getElementById('profile-select'),
+    // Array.from() wandelt die NodeList in ein echtes Array um. Dadurch stehen
+    // später eindeutig alle Array-Methoden zur Verfügung (z. B. forEach()).
+    profileButtons: Array.from(document.querySelectorAll('.profile-button')),
     calculateButton: document.getElementById('calculate-button'),
     buttonSpinner: document.getElementById('button-spinner'),
     buttonLabel: document.getElementById('button-label'),
@@ -142,10 +167,12 @@ function readDomReferences() {
  * Prüft, ob alle DOM-Referenzen gefunden wurden. Fehlt eine id in index.html,
  * würde sonst später ein schwer lesbarer "Cannot read properties of null"-Fehler
  * auftreten. Deshalb: früh prüfen und verständlich melden.
+ * Bei den Profil-Buttons ist nicht ein einzelnes Element, sondern die leere Liste
+ * der Fehlerfall (kein Button mit der Klasse profile-button gefunden).
  */
 function ensureDomReferencesAvailable(references) {
   const missingElementNames = Object.entries(references)
-    .filter(([, element]) => !element)
+    .filter(([, element]) => !element || (Array.isArray(element) && element.length === 0))
     .map(([referenceName]) => referenceName);
 
   if (missingElementNames.length > 0) {
@@ -199,12 +226,19 @@ function createIsochroneLayerGroup(map) {
 }
 
 /**
- * Registriert die UI-Interaktion. Es gibt genau einen Einstiegspunkt: das
- * Submit-Event des Formulars (Klick auf den Button oder Enter im Feld).
+ * Registriert die UI-Interaktionen. Es gibt zwei Einstiegspunkte:
+ *  - Klick auf eine Profil-Schaltfläche: ändert nur den State (kein Request).
+ *  - Submit-Event des Formulars: startet die 4-stufige Client-Server-Kommunikation.
  * So ist die UI-Aktion aus Schritt 1 eindeutig nachvollziehbar.
  */
 function registerEventListeners() {
   domReferences.isochroneForm.addEventListener('submit', handleFormSubmit);
+
+  // Jeder Profil-Button bekommt denselben Listener; welches Profil gemeint ist,
+  // steht im data-profile-Attribut des jeweils geklickten Buttons.
+  domReferences.profileButtons.forEach((profileButton) => {
+    profileButton.addEventListener('click', handleProfileButtonClick);
+  });
 }
 
 // Der Browser ruft den Listener erst nach dem vollständigen Parsen des HTML auf.
@@ -251,9 +285,49 @@ async function handleFormSubmit(event) {
   }
 }
 
-/** Liest den aktuell gewählten ORS-Profilnamen aus dem Dropdown. */
+/**
+ * Reagiert auf einen Klick auf eine Profil-Schaltfläche (Teil der UI-Aktion).
+ * Wichtig: Hier wird AUSSCHLIESSLICH der aktive Button gewechselt – es wird noch
+ * kein Request gesendet. Erst der Button „Isochronen berechnen“ startet die
+ * 4-stufige Client-Server-Kommunikation. Diese Trennung macht im Unterricht
+ * sichtbar, dass eine Auswahl (UI-Zustand) noch keinen API-Aufruf bedeutet.
+ */
+function handleProfileButtonClick(event) {
+  const clickedProfile = event.currentTarget.dataset.profile;
+
+  // Defensiv: Fehlt das data-profile-Attribut oder ist das Profil bereits aktiv,
+  // gibt es nichts zu ändern.
+  if (!clickedProfile || clickedProfile === selectedProfile) {
+    return;
+  }
+
+  selectProfile(clickedProfile);
+  console.log(
+    '1a) UI-Aktion: Profil-Button geklickt, neues Profil = "%s" (noch keine Berechnung).',
+    clickedProfile
+  );
+}
+
+/**
+ * Setzt die Zustandsvariable und markiert genau den zugehörigen Button als aktiv.
+ * Die Klasse profile-button--active liefert die Akzentfarbe aus app.css.
+ * aria-pressed übermittelt den Zustand an Screenreader, weil reine Icon-Buttons
+ * sonst nicht erkennen lassen, welche Auswahl gerade gilt.
+ */
+function selectProfile(profile) {
+  selectedProfile = profile;
+
+  domReferences.profileButtons.forEach((profileButton) => {
+    const isActiveProfile = profileButton.dataset.profile === profile;
+
+    profileButton.classList.toggle('profile-button--active', isActiveProfile);
+    profileButton.setAttribute('aria-pressed', String(isActiveProfile));
+  });
+}
+
+/** Liest den aktuell gewählten ORS-Profilnamen aus der Zustandsvariable. */
 function readSelectedProfile() {
-  return domReferences.profileSelect.value;
+  return selectedProfile;
 }
 
 /** Übersetzt einen ORS-Profilnamen in einen lesbaren deutschen Namen. */
@@ -268,7 +342,7 @@ function readProfileLabel(profile) {
 /**
  * Baut die vollständige Request-URL: {Basis-URL}/isochrones/{profil}.
  * encodeURIComponent() schützt vor Sonderzeichen im Profilnamen (hier zwar nicht
- * nötig, aber sauber – der Wert stammt aus dem Formular).
+ * nötig, aber sauber – der Wert stammt aus dem data-profile-Attribut der Buttons).
  */
 function buildIsochroneRequestUrl(profile) {
   return `${ORS_BASE_URL}/isochrones/${encodeURIComponent(profile)}`;
@@ -531,13 +605,15 @@ function fitMapToIsochrones() {
 
 /**
  * Schaltet den Ladezustand der Oberfläche um.
- * Während einer Anfrage werden Button UND Dropdown deaktiviert: Ein zweiter Klick
- * wäre sonst möglich, und ein Profilwechsel mitten im Request würde die angezeigte
- * Statusmeldung verfälschen.
+ * Während einer Anfrage werden Button UND alle Profil-Schaltflächen deaktiviert:
+ * Ein zweiter Klick wäre sonst möglich, und ein Profilwechsel mitten im Request
+ * würde die angezeigte Statusmeldung verfälschen.
  */
 function setLoadingState(isLoading) {
   domReferences.calculateButton.disabled = isLoading;
-  domReferences.profileSelect.disabled = isLoading;
+  domReferences.profileButtons.forEach((profileButton) => {
+    profileButton.disabled = isLoading;
+  });
   domReferences.buttonSpinner.classList.toggle('d-none', !isLoading);
   domReferences.buttonLabel.textContent = isLoading ? 'Berechnung läuft …' : 'Isochronen berechnen';
   domReferences.isochroneForm.setAttribute('aria-busy', String(isLoading));

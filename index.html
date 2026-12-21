@@ -18,14 +18,25 @@
 
   <!--
     Bootstrap 5.3.9 (strikt per .clinerules vorgeschrieben).
-    Wir laden ausschließlich das CSS, weil wir nur Layout-, Formular- und
+    Wir laden ausschließlich das CSS, weil wir nur Layout-, Button-, Formular- und
     Alert-Bausteine verwenden. Es gibt keine Bootstrap-JavaScript-Komponente
-    (kein Dropdown, kein Modal), daher ist das JS-Bundle nicht notwendig.
+    (kein Modal, kein Tooltip-JS), daher ist das JS-Bundle nicht notwendig.
     Das integrity-Attribut schützt vor manipulierten CDN-Dateien, weil der
     Browser die Datei gegen den hier hinterlegten Hash prüft.
   -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
     integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+
+  <!--
+    Font Awesome Free 7.3.1 (strikt per .clinerules vorgeschrieben) liefert die
+    Icons für die Profil-Schaltflächen (Fußgänger, Fahrrad, Auto).
+    Es wird das komplette CSS-Bundle geladen, weil die Demo keine Build-Werkzeuge
+    besitzt, die einzelne Icons herausfiltern könnten. Der integrity-Hash wurde
+    aus der ausgelieferten Datei berechnet (SHA-384, Base64).
+    Hinweis: Die Webfonts werden relativ zu dieser CSS-Datei vom selben CDN nachgeladen.
+  -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css"
+    integrity="sha384-qrALq7+6jBOZIQsNnT6xGkMDru64qD6uTlDra39xrt2SoXl4pO3FX6Roz/RpR/BS" crossorigin="anonymous">
 
   <!--
     Leaflet 1.9.4 (strikt per .clinerules vorgeschrieben) für die interaktive Webkarte.
@@ -70,19 +81,53 @@
         </p>
 
         <!--
-          Das Formular bündelt Eingabefeld und Button. Ein Submit-Event (Enter-Taste
-          oder Klick) ist die einzige UI-Aktion und startet in app.js die 4-stufige
-          Client-Server-Kommunikation.
+          Das Formular bündelt Profil-Auswahl und Berechnungs-Button. Nur das
+          Submit-Event (Klick auf „Isochronen berechnen“) startet in app.js die
+          4-stufige Client-Server-Kommunikation. Die drei Profil-Buttons ändern
+          dagegen ausschließlich die Auswahl (Zustand) und lösen keinen Request aus.
         -->
         <form id="isochrone-form">
           <div class="mb-3">
-            <label for="profile-select" class="form-label">Fortbewegungsart</label>
-            <!-- Die value-Attribute entsprechen exakt den ORS-Profilnamen der URL. -->
-            <select id="profile-select" class="form-select">
-              <option value="foot-walking" selected>Fußgänger (foot-walking)</option>
-              <option value="cycling-regular">Fahrrad (cycling-regular)</option>
-              <option value="driving-car">Auto (driving-car)</option>
-            </select>
+            <!--
+              Beschriftung der Auswahl. Ein <span> mit der Bootstrap-Klasse form-label
+              genügt, weil die drei Buttons kein eigenes Formularfeld mehr sind
+              (vorher: <label for="profile-select">). aria-labelledby verbindet die
+              Button-Gruppe mit dieser Beschriftung.
+            -->
+            <span id="profile-label" class="form-label d-block">Fortbewegungsart</span>
+
+            <!--
+              Bootstrap-Btn-Toolbar als horizontale Button-Leiste:
+              - .btn-toolbar ist ein Flex-Container (display: flex).
+              - .gap-2 (Bootstrap-Utility) erzeugt den gleichmäßigen Abstand zwischen
+                den Schaltflächen – so bleibt es eine reine Bootstrap-Lösung.
+              - .flex-fill lässt alle drei Buttons die Breite gleichmäßig aufteilen.
+              - Die data-profile-Attribute enthalten exakt die ORS-Profilnamen der URL;
+                app.js liest sie beim Klick aus.
+              - Das Icon selbst ist aria-hidden, der zugängliche Name steht im
+                visually-hidden-Text (nur für Screenreader sichtbar).
+            -->
+            <div id="profile-toolbar" class="btn-toolbar gap-2" role="group" aria-labelledby="profile-label">
+              <!-- Fußgänger ist laut Aufgabenstellung initial aktiv. -->
+              <button id="profile-button-foot-walking" type="button"
+                class="btn btn-outline-secondary profile-button profile-button--active flex-fill"
+                data-profile="foot-walking" aria-pressed="true" title="Fußgänger (foot-walking)">
+                <i class="fa-solid fa-person-walking" aria-hidden="true"></i>
+                <span class="visually-hidden">Fußgänger (foot-walking)</span>
+              </button>
+              <button id="profile-button-cycling-regular" type="button"
+                class="btn btn-outline-secondary profile-button flex-fill" data-profile="cycling-regular"
+                aria-pressed="false" title="Fahrrad (cycling-regular)">
+                <i class="fa-solid fa-bicycle" aria-hidden="true"></i>
+                <span class="visually-hidden">Fahrrad (cycling-regular)</span>
+              </button>
+              <button id="profile-button-driving-car" type="button"
+                class="btn btn-outline-secondary profile-button flex-fill" data-profile="driving-car"
+                aria-pressed="false" title="Auto (driving-car)">
+                <i class="fa-solid fa-car" aria-hidden="true"></i>
+                <span class="visually-hidden">Auto (driving-car)</span>
+              </button>
+            </div>
           </div>
 
           <!--

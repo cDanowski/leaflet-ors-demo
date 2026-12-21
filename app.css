@@ -1,10 +1,10 @@
 /*
   app.css – Darstellung und Layout der Isochronen-Demo
 
-  Grundsatz: Wo immer möglich, werden Bootstrap-Bausteine (card, btn, form-select,
+  Grundsatz: Wo immer möglich, werden Bootstrap-Bausteine (card, btn, btn-toolbar,
   alert, list-unstyled, ...) verwendet. Eigene Regeln gibt es nur dort, wo Bootstrap
   keine passende Lösung bietet: Vollflächenkarte, schwebendes Panel, Legenden-
-  Farbflächen und die Popup-Typografie.
+  Farbflächen, der aktive Zustand der Profil-Buttons und die Popup-Typografie.
 
   Die Farben sind hier als CSS-Variablen hinterlegt, damit Legende und Polygone
   nachvollziehbar dieselben Werte verwenden. Dieselben Hex-Werte stehen in app.js
@@ -17,6 +17,11 @@
   --isochrone-color-five-minutes: #22c55e;
   --isochrone-color-ten-minutes: #eab308;
   --isochrone-color-fifteen-minutes: #ef4444;
+
+  /* Akzentfarbe des aktiven Profil-Buttons (Corporate Design der HS Bochum). */
+  --profile-active-color: #e30613;
+  /* Dunklere Variante derselben Farbe für Hover- und Klick-Zustand. */
+  --profile-active-color-darker: #b90510;
 
   /* Breite des schwebenden Bedienpanels; per min() auf kleinen Displays begrenzt. */
   --control-panel-width: 21rem;
@@ -73,6 +78,52 @@ body {
 /* Statusmeldung etwas kleiner als Standard-Alerts, damit das Panel kompakt bleibt. */
 .status-message {
   font-size: 0.875rem;
+}
+
+/*
+  Profil-Auswahl als Button-Leiste.
+  Die Anordnung selbst kommt vollständig aus Bootstrap: .btn-toolbar (Flex-Container),
+  .gap-2 (Abstand) und .flex-fill (gleichmäßige Breite) stehen in index.html.
+  Hier wird nur das Icon etwas größer gesetzt, damit die reine Icon-Schaltfläche
+  gut erkennbar bleibt.
+*/
+.profile-button .fa-solid {
+  font-size: 1.15rem;
+}
+
+/*
+  Aktiver Zustand einer Profil-Schaltfläche.
+
+  Didaktischer Hinweis: Es werden KEINE Bootstrap-Regeln überschrieben, sondern nur
+  die Bootstrap-CSS-Variablen des Buttons neu belegt. Bootstrap 5 steuert Aussehen,
+  Hover-, Fokus- und Disabled-Zustand komplett über diese --bs-btn-*-Variablen.
+  Weil app.css nach bootstrap.min.css eingebunden wird, gewinnt diese Belegung.
+  Vorteil: Akzentfarbe ja, aber alle Interaktionsdetails (z. B. der deaktivierte
+  Zustand während einer laufenden Anfrage) bleiben Original-Bootstrap.
+*/
+.profile-button--active {
+  /* Grundzustand: gefüllter Button in der Akzentfarbe. */
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--profile-active-color);
+  --bs-btn-border-color: var(--profile-active-color);
+
+  /* Hover: etwas dunkler, damit die Schaltfläche reagiert. */
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--profile-active-color-darker);
+  --bs-btn-hover-border-color: var(--profile-active-color-darker);
+
+  /* Gedrückt (Maus/Finger): ebenfalls dunkler als der Grundzustand. */
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--profile-active-color-darker);
+  --bs-btn-active-border-color: var(--profile-active-color-darker);
+
+  /* Während einer Anfrage bleiben die Buttons deaktiviert, aber farblich erkennbar. */
+  --bs-btn-disabled-color: #fff;
+  --bs-btn-disabled-bg: var(--profile-active-color);
+  --bs-btn-disabled-border-color: var(--profile-active-color);
+
+  /* Fokusring in der Akzentfarbe (RGB-Werte von #e30613) statt Grau. */
+  --bs-btn-focus-shadow-rgb: 227, 6, 19;
 }
 
 /* Legende: Farbfläche links, Text rechts, untereinander mit gleichmäßigem Abstand. */

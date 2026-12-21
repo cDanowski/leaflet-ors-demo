@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Isochronen-Demo | Hochschule Bochum</title>
+  <meta name="description"
+    content="Didaktische Web-App zur Veranschaulichung der Client-Server-Kommunikation mit dem OpenRouteService der Hochschule Bochum am Beispiel von Isochronen.">
+
+  <!--
+    Favicon als eingebettetes SVG (Data-URI). Es zeigt die drei Isochronen-Farben
+    und verhindert zugleich den sonst üblichen 404-Fehler beim automatischen
+    Abruf von /favicon.ico in der Browser-Konsole.
+  -->
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTQiIGZpbGw9IiMyMmM1NWUiLz48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSI3IiBmaWxsPSIjZWFiMzA4Ii8+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMyIgZmlsbD0iI2VmNDQ0NCIvPjwvc3ZnPg==">
+
+  <!--
+    Bootstrap 5.3.9 (strikt per .clinerules vorgeschrieben).
+    Wir laden ausschließlich das CSS, weil wir nur Layout-, Formular- und
+    Alert-Bausteine verwenden. Es gibt keine Bootstrap-JavaScript-Komponente
+    (kein Dropdown, kein Modal), daher ist das JS-Bundle nicht notwendig.
+    Das integrity-Attribut schützt vor manipulierten CDN-Dateien, weil der
+    Browser die Datei gegen den hier hinterlegten Hash prüft.
+  -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+    integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+
+  <!--
+    Leaflet 1.9.4 (strikt per .clinerules vorgeschrieben) für die interaktive Webkarte.
+    Die Hashes stammen von der offiziellen Leaflet-Downloadseite (unpkg-Variante).
+  -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+
+  <!-- Eigene Styles immer ZULETZT einbinden, damit sie die Framework-Regeln überschreiben können. -->
+  <link rel="stylesheet" href="app.css">
+</head>
+
+<body>
+  <!-- Fallback für deaktiviertes JavaScript: ohne app.js gibt es keine Karte und keine Isochronen. -->
+  <noscript>
+    <div class="alert alert-warning m-3" role="alert">
+      Diese Demo benötigt JavaScript. Bitte aktivieren Sie JavaScript in Ihrem Browser und laden Sie die Seite neu.
+    </div>
+  </noscript>
+
+  <!--
+    Die Hauptfläche ist der Bezugsrahmen (position: relative) für die Karte und
+    das schwebende Bedienpanel. Dadurch kann das Panel per position: absolute
+    oben rechts über der Karte liegen (siehe app.css).
+  -->
+  <main class="app-main">
+    <!--
+      Karten-Container: Leaflet erwartet ein Element mit expliziter Höhe.
+      role="application" + aria-label machen den interaktiven Kartenbereich für
+      Screenreader benennbar.
+    -->
+    <div id="map" class="map-container" role="application"
+      aria-label="Interaktive Karte mit dem Standort der Hochschule Bochum und den berechneten Isochronen"></div>
+
+    <!-- Schwebendes Bedienpanel (Bootstrap-Card) oben rechts über der Karte. -->
+    <aside id="control-panel" class="card shadow control-panel" aria-labelledby="control-panel-title">
+      <div class="card-body">
+        <h1 id="control-panel-title" class="card-title h5 mb-1">Isochronen berechnen</h1>
+        <p class="card-text small text-body-secondary mb-3">
+          OpenRouteService der Hochschule Bochum &middot;
+          <code>POST /v2/isochrones/{profil}</code>
+        </p>
+
+        <!--
+          Das Formular bündelt Eingabefeld und Button. Ein Submit-Event (Enter-Taste
+          oder Klick) ist die einzige UI-Aktion und startet in app.js die 4-stufige
+          Client-Server-Kommunikation.
+        -->
+        <form id="isochrone-form">
+          <div class="mb-3">
+            <label for="profile-select" class="form-label">Fortbewegungsart</label>
+            <!-- Die value-Attribute entsprechen exakt den ORS-Profilnamen der URL. -->
+            <select id="profile-select" class="form-select">
+              <option value="foot-walking" selected>Fußgänger (foot-walking)</option>
+              <option value="cycling-regular">Fahrrad (cycling-regular)</option>
+              <option value="driving-car">Auto (driving-car)</option>
+            </select>
+          </div>
+
+          <!--
+            Der Button wird während einer laufenden Anfrage in app.js deaktiviert,
+            damit nicht mehrere Requests gleichzeitig laufen. Der Spinner ist
+            zunächst per Bootstrap-Klasse d-none versteckt.
+          -->
+          <button id="calculate-button" type="submit" class="btn btn-primary w-100">
+            <span id="button-spinner" class="spinner-border spinner-border-sm me-2 d-none" aria-hidden="true"></span>
+            <span id="button-label">Isochronen berechnen</span>
+          </button>
+        </form>
+
+        <!--
+          Status-Anzeige für Info-, Erfolgs- und Fehlermeldungen.
+          role="status" + aria-live="polite" sorgen dafür, dass Screenreader die
+          Änderung der Meldung vorlesen, ohne den Nutzer zu unterbrechen.
+        -->
+        <p id="status-message" class="alert d-none status-message mt-3 mb-0" role="status" aria-live="polite"></p>
+
+        <!-- Kompakte Farblegende: erklärt, welche Farbe welche Fahrzeit bedeutet. -->
+        <div id="isochrone-legend" class="legend mt-3">
+          <h2 class="legend-title h6 text-uppercase text-body-secondary mb-2">Fahrzeit</h2>
+          <ul class="legend-list list-unstyled mb-0">
+            <li class="legend-item">
+              <span class="legend-swatch legend-swatch--five" aria-hidden="true"></span>
+              <span>5 Minuten</span>
+            </li>
+            <li class="legend-item">
+              <span class="legend-swatch legend-swatch--ten" aria-hidden="true"></span>
+              <span>10 Minuten</span>
+            </li>
+            <li class="legend-item">
+              <span class="legend-swatch legend-swatch--fifteen" aria-hidden="true"></span>
+              <span>15 Minuten</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!--
+    Reihenfolge ist zwingend: Leaflet zuerst, danach app.js, weil app.js das
+    globale Objekt "L" von Leaflet verwendet.
+  -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,138 @@
+/*
+  app.css – Darstellung und Layout der Isochronen-Demo
+
+  Grundsatz: Wo immer möglich, werden Bootstrap-Bausteine (card, btn, form-select,
+  alert, list-unstyled, ...) verwendet. Eigene Regeln gibt es nur dort, wo Bootstrap
+  keine passende Lösung bietet: Vollflächenkarte, schwebendes Panel, Legenden-
+  Farbflächen und die Popup-Typografie.
+
+  Die Farben sind hier als CSS-Variablen hinterlegt, damit Legende und Polygone
+  nachvollziehbar dieselben Werte verwenden. Dieselben Hex-Werte stehen in app.js
+  in ISOCHRONE_STYLES_BY_SECONDS, weil Leaflet die Füllfarbe als JavaScript-Wert
+  erwartet (SVG-Pfade können keine CSS-Klasse der Legende erben).
+*/
+
+:root {
+  /* Farbcodierung der drei Isochronen-Stufen (5 / 10 / 15 Minuten). */
+  --isochrone-color-five-minutes: #22c55e;
+  --isochrone-color-ten-minutes: #eab308;
+  --isochrone-color-fifteen-minutes: #ef4444;
+
+  /* Breite des schwebenden Bedienpanels; per min() auf kleinen Displays begrenzt. */
+  --control-panel-width: 21rem;
+}
+
+/*
+  Karte im Vollbild: html, body und der Karten-Container brauchen eine explizite
+  Höhe, sonst rendert Leaflet eine Karte mit 0 Pixeln Höhe.
+*/
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+/* Bezugsrahmen für Karte (100 %) und absolut positioniertes Bedienpanel. */
+.app-main {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.map-container {
+  width: 100%;
+  height: 100%;
+  /* Neutraler Hintergrund, sichtbar solange die OSM-Kacheln noch laden. */
+  background-color: #e9ecef;
+}
+
+/*
+  Schwebendes Bedienpanel oben rechts.
+  z-index 1001 liegt bewusst über den Leaflet-Bedienelementen (Zoom-Control: 1000),
+  damit das Panel nie von Kartensteuerungen überdeckt wird.
+*/
+.control-panel {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1001;
+  width: min(var(--control-panel-width), calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow-y: auto;
+}
+
+/* Kompakte Innenabstände, damit das Panel auch auf kleinen Displays kurz bleibt. */
+.control-panel .card-body {
+  padding: 1rem 1rem 1.25rem;
+}
+
+/* Statusmeldung etwas kleiner als Standard-Alerts, damit das Panel kompakt bleibt. */
+.status-message {
+  font-size: 0.875rem;
+}
+
+/* Legende: Farbfläche links, Text rechts, untereinander mit gleichmäßigem Abstand. */
+.legend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+/* Basis-Farbfläche der Legende (Farbe kommt aus den Modifier-Klassen). */
+.legend-swatch {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 0.25rem;
+}
+
+.legend-swatch--five {
+  background-color: var(--isochrone-color-five-minutes);
+}
+
+.legend-swatch--ten {
+  background-color: var(--isochrone-color-ten-minutes);
+}
+
+.legend-swatch--fifteen {
+  background-color: var(--isochrone-color-fifteen-minutes);
+}
+
+/* Popup-Typografie: die Minutenangabe steht als starkes Element in der ersten Zeile. */
+.isochrone-popup .leaflet-popup-content {
+  margin: 0.75rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+/* Sekundärtext im Popup (Sekundenwert als Zusatzinformation). */
+.isochrone-popup-hint {
+  color: #6c757d;
+  font-size: 0.8125rem;
+}
+
+/*
+  Auf sehr kleinen Displays (Smartphone) nutzt das Panel die volle Breite und
+  höchstens 60 % der Kartenhöhe, damit die Karte bedienbar bleibt.
+*/
+@media (max-width: 575.98px) {
+  .control-panel {
+    top: 0.5rem;
+    right: 0.5rem;
+    left: 0.5rem;
+    width: auto;
+    max-height: 60%;
+  }
+}
